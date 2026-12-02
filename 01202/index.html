@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>資訊三乙陳文琦~猜數字遊戲</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Microsoft JhengHei, sans-serif;
+    }
+
+    body {
+      background-color: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    .game-container {
+      background: white;
+      padding: 30px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    h1 { margin-top: 0; color: #1a73e8; }
+    .subtitle { color: #666; font-size: 0.95rem; margin-bottom: 8px; }
+
+    .chances {
+      font-size: 0.95rem;
+      color: #444;
+      font-weight: bold;
+    }
+
+    .chances span {
+      color: #d93025;
+      font-size: 1.1rem;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin: 20px 0;
+    }
+
+    input {
+      flex: 1;
+      padding: 10px;
+      font-size: 1.2rem;
+      text-align: center;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+      outline: none;
+    }
+
+    input:focus { border-color: #1a73e8; }
+    input:disabled { background-color: #f1f3f4; cursor: not-allowed; }
+
+    button {
+      padding: 10px 16px;
+      font-size: 1rem;
+      background-color: #1a73e8;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover:not(:disabled) { background-color: #1557b0; }
+    button:disabled { background-color: #a0c3ff; cursor: not-allowed; }
+    button.secondary { background-color: #5f6368; }
+    button.secondary:hover { background-color: #3c4043; }
+
+    .message {
+      margin: 15px 0;
+      font-weight: bold;
+      color: #333;
+      min-height: 28px;
+      transition: color 0.3s ease;
+    }
+
+    /* 答對時的綠色與放大彈跳動畫 */
+    .message.win {
+      color: #188038;
+      font-size: 1.15rem;
+      animation: popScale 0.6s ease forwards;
+    }
+
+    /* Game Over 時的紅色提示 */
+    .message.lose {
+      color: #d93025;
+    }
+
+    @keyframes popScale {
+      0% { transform: scale(0.8); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1.05); }
+    }
+
+    .history-container {
+      margin-top: 20px;
+      text-align: left;
+      border-top: 1px solid #eee;
+      padding-top: 10px;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    li {
+      padding: 8px 12px;
+      background: #f8f9fa;
+      margin-bottom: 6px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>資訊三乙陳文琦~猜數字遊戲</h1>
+    <p class="subtitle">請猜一組 數字不重複 的 3 位數：</p>
+    <div class="chances">剩餘次數：<span id="remainingCount">10</span> 次</div>
+
+    <div class="input-group">
+      <input type="text" id="userGuess" maxlength="3" placeholder="例如：123">
+      <button id="submitBtn">送出猜測</button>
+      <button id="restartBtn" class="secondary">重新開始</button>
+    </div>
+
+    <div id="message" class="message">遊戲開始！請輸入數字。</div>
+
+    <div class="history-container">
+      <h3>猜測紀錄</h3>
+      <ul id="historyList"></ul>
+    </div>
+  </div>
+
+  <script>
+    const MAX_ATTEMPTS = 10;
+    let answer = "";
+    let attempts = 0;
+
+    // 網頁載入後自動開始遊戲
+    window.onload = initGame;
+
+    function initGame() {
+      answer = generateAnswer();
+      attempts = 0;
+
+      const msgEl = document.getElementById("message");
+      msgEl.innerText = "遊戲開始！請猜一組 3 位數。";
+      msgEl.className = "message"; // 重置動畫與顏色樣式
+
+      document.getElementById("remainingCount").innerText = MAX_ATTEMPTS;
+      document.getElementById("historyList").innerHTML = "";
+      document.getElementById("userGuess").value = "";
+      document.getElementById("userGuess").disabled = false;
+      document.getElementById("submitBtn").disabled = false;
+
+      console.log("正確答案 (測試用)：", answer);
+    }
+
+    // 產生 3 個不重複的數字
+    function generateAnswer() {
+      let digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+      let result = "";
+      for (let i = 0; i < 3; i++) {
+        let randomIndex = Math.floor(Math.random() * digits.length);
+        result += digits[randomIndex];
+        digits.splice(randomIndex, 1);
+      }
+      return result;
+    }
+
+    // 監聽「送出猜測」按鈕點擊事件
+    document.getElementById("submitBtn").onclick = function() {
+      let input = document.getElementById("userGuess").value;
+
+      // 1. 輸入驗證
+      if (input.length !== 3 || isNaN(input)) {
+        alert("請輸入有效的 3 位數字！");
+        return;
+      }
+
+      if (new Set(input).size !== 3) {
+        alert("請輸入 3 個「不重複」的數字！");
+        return;
+      }
+
+      attempts++;
+      let remaining = MAX_ATTEMPTS - attempts;
+      document.getElementById("remainingCount").innerText = remaining;
+
+      // 2. 計算 A 與 B
+      let a = 0;
+      let b = 0;
+
+      for (let i = 0; i < 3; i++) {
+        if (input[i] === answer[i]) {
+          a++;
+        } else if (answer.includes(input[i])) {
+          b++;
+        }
+      }
+
+      // 3. 將結果顯示在歷史紀錄
+      let resultText = `${a}A${b}B`;
+      addHistory(input, resultText);
+
+      // 4. 判斷勝負或次數耗盡
+      const msgEl = document.getElementById("message");
+
+      if (a === 3) {
+        msgEl.innerText = `🎉 恭喜答對！你一共猜了 ${attempts} 次！`;
+        msgEl.classList.add("win");
+        endGame();
+      } else if (remaining === 0) {
+        msgEl.innerText = `💀 Game Over！次數已用完，正確答案是 ${answer}`;
+        msgEl.classList.add("lose");
+        endGame();
+      } else {
+        msgEl.innerText = `猜測結果：${resultText} (還剩 ${remaining} 次機會)`;
+      }
+
+      document.getElementById("userGuess").value = "";
+    };
+
+    // 結束遊戲時鎖定輸入框與送出按鈕
+    function endGame() {
+      document.getElementById("userGuess").disabled = true;
+      document.getElementById("submitBtn").disabled = true;
+    }
+
+    // 增加歷史紀錄列表
+    function addHistory(guess, result) {
+      let ul = document.getElementById("historyList");
+      let li = document.createElement("li");
+      li.innerHTML = `<span>第 ${attempts} 次：<strong>${guess}</strong></span> <span>${result}</span>`;
+      ul.prepend(li);
+    }
+
+    // 重新開始
+    document.getElementById("restartBtn").onclick = initGame;
+  </script>
+</body>
+</html>
